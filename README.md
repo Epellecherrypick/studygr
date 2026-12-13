@@ -31,3 +31,4 @@ The Render free web service may spin down while idle, so the first request after
 - Uploads use Cloudinary in production and local disk only in development.
 - Study reminders currently request browser notification permission only; push notifications while the app is closed are not configured.
 - Email verification and password recovery are not implemented. Add an email provider and those flows before relying on the app for high-risk accounts.
+# studygr
