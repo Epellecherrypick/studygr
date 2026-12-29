@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { canManageMaterials } from "../shared/materialPermissions.js";
+import AdminDashboard from "./AdminDashboard.jsx";
 
 class ApiResponseError extends Error {}
 
@@ -124,6 +125,7 @@ function Avatar({ initials = "AO", className = "", src = "" }) {
 
 export default function App() {
   const [user, setUser] = useState(null);
+  const [adminOpen, setAdminOpen] = useState(false);
   const [authMode, setAuthMode] = useState("login");
   const [authBusy, setAuthBusy] = useState(false);
   const [authError, setAuthError] = useState("");
@@ -447,7 +449,8 @@ export default function App() {
 
   if (authChecking) return <div className="auth-loading">studgr<span>.</span></div>;
   if (!user) return <AuthScreen mode={authMode} setMode={mode => { setAuthMode(mode); setAuthError(""); }} onSubmit={submitAuth} busy={authBusy} error={authError} />;
-  if (!group) return <main className="auth-page"><div className="auth-top"><a className="brand" href="#"><span className="brand-mark">s.</span><span>studgr</span></a><span>Good company. Better focus.</span></div><section className="auth-card"><div className="auth-card-heading"><p className="eyebrow">YOUR STUDY SPACE</p><h2>{groupBusy ? "Loading your groups…" : "Create your first study group"}</h2><p>{groupBusy ? "Just a moment." : "Create a free space and invite your people to study together."}</p></div>{!groupBusy && <button className="button button-dark full" onClick={() => setModal("create")}>Create a study group <Icon name="arrow" size={16} /></button>}</section>{modal === "create" && <Modal title={modalTitle(modal)} onClose={() => setModal("")}><form className="modal-form" onSubmit={createGroup}><p>Start a focused space for your people. Group creation is free.</p><label>Group name<input name="name" autoFocus required minLength="2" maxLength="80" placeholder="e.g. Sunday Study Club" /></label><label>Short description<textarea name="description" maxLength="500" placeholder="What are you studying together?" rows="3" /></label><button className="button button-dark full" disabled={groupBusy} type="submit">{groupBusy ? "Creating…" : "Create group"} <Icon name="arrow" size={16} /></button></form></Modal>}</main>;
+  if (adminOpen && user.isPlatformAdmin) return <AdminDashboard onClose={() => setAdminOpen(false)} />;
+  if (!group) return <main className="auth-page"><div className="auth-top"><a className="brand" href="#"><span className="brand-mark">s.</span><span>studgr</span></a><span>Good company. Better focus.</span></div><section className="auth-card"><div className="auth-card-heading"><p className="eyebrow">YOUR STUDY SPACE</p><h2>{groupBusy ? "Loading your groups…" : "Create your first study group"}</h2><p>{groupBusy ? "Just a moment." : "Create a free space and invite your people to study together."}</p></div>{!groupBusy && <button className="button button-dark full" onClick={() => setModal("create")}>Create a study group <Icon name="arrow" size={16} /></button>}{user.isPlatformAdmin && <button className="button button-outline full" onClick={() => setAdminOpen(true)}>Admin dashboard</button>}</section>{modal === "create" && <Modal title={modalTitle(modal)} onClose={() => setModal("")}><form className="modal-form" onSubmit={createGroup}><p>Start a focused space for your people. Group creation is free.</p><label>Group name<input name="name" autoFocus required minLength="2" maxLength="80" placeholder="e.g. Sunday Study Club" /></label><label>Short description<textarea name="description" maxLength="500" placeholder="What are you studying together?" rows="3" /></label><button className="button button-dark full" disabled={groupBusy} type="submit">{groupBusy ? "Creating…" : "Create group"} <Icon name="arrow" size={16} /></button></form></Modal>}</main>;
 
   const groupName = group.name;
   const sessions = (group.timetable || []).map(displaySession);
@@ -499,6 +502,7 @@ export default function App() {
         <header className="topbar">
           <div className="breadcrumb"><span>{groupName}</span><span className="slash">/</span><strong>{page}</strong></div>
           <div className="top-actions">
+            {user.isPlatformAdmin && <button className="button button-outline" onClick={() => setAdminOpen(true)}>Admin dashboard</button>}
             <button className="today-pill" onClick={() => setPage("Timetable")}><span className="live-dot" /> Study plan <strong>{sessions.length} sessions</strong></button>
             <button className="icon-button appearance-button" onClick={toggleTheme} aria-label={dark ? "Switch to light appearance" : "Switch to dark appearance"}><Icon name={dark ? "sun" : "moon"} size={17} /></button>
             <button className="icon-button notification-button" aria-label="Enable study reminders" onClick={async () => {

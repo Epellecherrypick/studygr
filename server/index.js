@@ -18,9 +18,11 @@ import { v2 as cloudinary } from "cloudinary";
 import { Group, Resource, User } from "./models.js";
 import { getConfig } from "./config.js";
 import { canManageMaterials } from "../shared/materialPermissions.js";
+import { clearAdminCookie, createAdminRouter, isAdminEmail } from "./admin.js";
+import { describeMongoError } from "./mongoDiagnostics.js";
 
 const app = express();
-const { port, jwtSecret, mongoUri, mongoDbName, cloudinary: cloudinaryConfig, hasCloudinary: hasCloudinaryCredentials } = getConfig();
+const { port, jwtSecret, mongoUri, mongoDbName, adminEmail, adminSecret, cloudinary: cloudinaryConfig, hasCloudinary: hasCloudinaryCredentials } = getConfig();
 const currentDir = path.dirname(fileURLToPath(import.meta.url));
 const uploadDir = path.join(currentDir, "uploads");
 
@@ -205,9 +207,12 @@ function userResponse(user) {
     id: user.id,
     name: user.name,
     email: user.email,
+    isPlatformAdmin: Boolean(adminSecret && isAdminEmail(user.email, adminEmail)),
     avatarUrl: user.avatarFileName || user.avatarCloudinaryPublicId ? `/api/auth/avatar?v=${user.updatedAt.getTime()}` : ""
   };
 }
+
+app.use("/api/admin", createAdminRouter({ requireAuth, adminEmail, adminSecret, jwtSecret }));
 
 app.get("/api/health", (_req, res) => {
   const ready = mongoose.connection.readyState === 1;
@@ -248,6 +253,7 @@ app.post("/api/auth/login", authLimiter, async (req, res, next) => {
 });
 
 app.post("/api/auth/logout", (_req, res) => {
+  clearAdminCookie(res);
   res.clearCookie("studgr_session", {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
@@ -562,11 +568,6 @@ try {
   await mongoose.connect(mongoUri, { ...(mongoDbName ? { dbName: mongoDbName } : {}), serverSelectionTimeoutMS: 10000 });
   app.listen(port, () => console.log(`studgr API listening on http://localhost:${port}`));
 } catch (error) {
-  const detail = /querySrv|ENOTFOUND|ECONNREFUSED.*_mongodb/i.test(error.message)
-    ? "Atlas DNS lookup failed. Check the cluster hostname and your DNS resolver."
-    : /authentication|bad auth/i.test(error.message)
-      ? "Check the database user, password and URL encoding."
-      : "Check MONGODB_URI, Atlas network access and database availability.";
-  console.error(`MongoDB connection failed. ${detail} (${error.name})`);
+  console.error(`MongoDB connection failed. ${describeMongoError(error)} (${error.name})`);
   process.exitCode = 1;
 }
