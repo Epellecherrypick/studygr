@@ -17,6 +17,7 @@ import multer from "multer";
 import { v2 as cloudinary } from "cloudinary";
 import { Group, Resource, User } from "./models.js";
 import { getConfig } from "./config.js";
+import { canManageMaterials } from "../shared/materialPermissions.js";
 
 const app = express();
 const { port, jwtSecret, mongoUri, mongoDbName, cloudinary: cloudinaryConfig, hasCloudinary: hasCloudinaryCredentials } = getConfig();
@@ -459,6 +460,9 @@ app.post("/api/groups/:groupId/resources", requireAuth, loadGroup, upload.array(
     if (!req.group.subjects.some(item => item.name === subject)) {
       return res.status(400).json({ error: "Choose a subject from this study group before uploading." });
     }
+    if (!canManageMaterials(req.group, subject, req.userId)) {
+      return res.status(403).json({ error: "Only the group owner or the assigned subject lead can add materials here." });
+    }
     const storedFiles = [];
     let resources;
     try {
@@ -511,6 +515,22 @@ app.get("/api/groups/:groupId/resources/:resourceId/file", requireAuth, loadGrou
     res.set("Content-Disposition", `inline; filename*=UTF-8''${encodeURIComponent(resource.originalName)}`);
     res.set("Cache-Control", "private, no-store");
     return await streamStoredUpload(res, resource, resource.mimeType, resource.originalName);
+  } catch (error) {
+    return next(error);
+  }
+});
+
+app.delete("/api/groups/:groupId/resources/:resourceId", requireAuth, loadGroup, async (req, res, next) => {
+  try {
+    if (!mongoose.isObjectIdOrHexString(req.params.resourceId)) return res.status(400).json({ error: "Invalid material ID." });
+    const resource = await Resource.findOne({ _id: req.params.resourceId, group: req.group.id });
+    if (!resource) return res.status(404).json({ error: "Study material not found." });
+    if (!canManageMaterials(req.group, resource.subject, req.userId)) {
+      return res.status(403).json({ error: "Only the group owner or the assigned subject lead can remove materials here." });
+    }
+    await deleteStoredUpload(resource);
+    await resource.deleteOne();
+    return res.json({ status: "ok" });
   } catch (error) {
     return next(error);
   }

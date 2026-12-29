@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { canManageMaterials } from "../shared/materialPermissions.js";
 
 class ApiResponseError extends Error {}
 
@@ -341,6 +342,15 @@ export default function App() {
     window.setTimeout(() => setNotice(""), 3000);
   }
 
+  function navigateToPage(nextPage) {
+    if (nextPage === "Study materials" && user && group && !canManageMaterials(group, selectedSubject || group.subjects?.[0]?.name, user.id)) {
+      const assigned = group.subjects?.find(subject => canManageMaterials(group, subject.name, user.id));
+      if (assigned) setSelectedSubject(assigned.name);
+    }
+    setPage(nextPage);
+    setMobileMenu(false);
+  }
+
   function toggleTheme() {
     const next = !dark;
     setDark(next);
@@ -403,18 +413,16 @@ export default function App() {
     await reloadGroup(group._id);
   }
 
-  async function addResource(event) {
-    const files = Array.from(event.target.files || []);
+  async function addResource(files, topic, subject) {
     if (!files.length) return;
-    if (!selectedSubject && !group.subjects?.length) {
-      showNotice("Add a subject in Group settings before uploading materials.");
-      event.target.value = "";
+    if (!canManageMaterials(group, subject, user.id)) {
+      showNotice("You can only upload materials for your assigned subject.");
       return;
     }
     const formData = new FormData();
     files.forEach(file => formData.append("files", file));
-    formData.append("subject", selectedSubject || group.subjects?.[0]?.name || "General");
-    formData.append("topic", document.querySelector("#resource-topic")?.value || "General resources");
+    formData.append("subject", subject);
+    formData.append("topic", topic || "General resources");
     try {
       await apiRequest(`/api/groups/${group._id}/resources`, { method: "POST", body: formData });
       const result = await apiRequest(`/api/groups/${group._id}/resources`);
@@ -422,8 +430,18 @@ export default function App() {
       showNotice("Study materials uploaded and shared with your group.");
     } catch (error) {
       showNotice(apiErrorMessage(error, "Could not upload those study materials.", "Couldn’t reach the server to upload study materials."));
-    } finally {
-      event.target.value = "";
+    }
+  }
+
+  async function removeResource(resource) {
+    if (!canManageMaterials(group, resource.subject, user.id)) return;
+    if (!window.confirm(`Remove "${resource.name}" from this group?`)) return;
+    try {
+      await apiRequest(`/api/groups/${group._id}/resources/${resource.id}`, { method: "DELETE" });
+      setResources(current => current.filter(item => item.id !== resource.id));
+      showNotice("Material removed.");
+    } catch (error) {
+      showNotice(apiErrorMessage(error, "Could not remove the material.", "Couldn’t reach the server to remove the material."));
     }
   }
 
@@ -453,7 +471,7 @@ export default function App() {
         <div className="side-label nav-label">STUDY ROOM</div>
         <nav className="main-nav" aria-label="Main navigation">
           {nav.map(item => (
-            <button key={item.label} className={`nav-item ${page === item.label ? "active" : ""}`} onClick={() => { setPage(item.label); setMobileMenu(false); }}>
+            <button key={item.label} className={`nav-item ${page === item.label ? "active" : ""}`} onClick={() => navigateToPage(item.label)}>
               <Icon name={item.icon} size={17} /><span>{item.label}</span>
               {item.label === "Timetable" && <span className="nav-dot" />}
             </button>
@@ -497,7 +515,6 @@ export default function App() {
             groupName={groupName}
             onNavigate={setPage}
             onInvite={() => setModal("invite")}
-            onCreate={() => setModal("create")}
             topics={topics}
             userName={user.name}
             sessions={sessions}
@@ -508,7 +525,7 @@ export default function App() {
           />}
           {page === "Timetable" && <Timetable sessions={sessions} onCreate={() => setModal("schedule")} canEdit={isOwner} />}
           {page === "Subjects" && <Subjects group={group} selected={selectedSubject} setSelected={setSelectedSubject} topics={topics} topicDraft={topicDraft} setTopicDraft={setTopicDraft} addTopic={addTopic} updateTopic={updateTopic} canEdit={canEditCurriculum} />}
-          {page === "Study materials" && <Materials resources={resources} topics={topics} subjects={group.subjects || []} selectedSubject={selectedSubject || activeSubject?.name || ""} setSelectedSubject={setSelectedSubject} onUpload={addResource} onOpen={resource => window.open(`/api/groups/${group._id}/resources/${resource.id}/file`, "_blank", "noopener")} />}
+          {page === "Study materials" && <Materials resources={resources} topics={topics} subjects={group.subjects || []} selectedSubject={selectedSubject || activeSubject?.name || ""} setSelectedSubject={setSelectedSubject} canManage={canManageMaterials(group, selectedSubject || activeSubject?.name, user.id)} onUpload={addResource} onRemove={removeResource} onOpen={resource => window.open(`/api/groups/${group._id}/resources/${resource.id}/file`, "_blank", "noopener")} />}
           {page === "Group settings" && <Settings group={group} groupName={groupName} onInvite={() => setModal("invite")} onCreate={() => setModal("schedule")} onSave={saveGroup} onNotice={showNotice} canEdit={isOwner} onAdmin={administerGroup} />}
         </div>
       </main>
@@ -543,7 +560,6 @@ export default function App() {
         </form>}
         {modal === "switch" && <div className="modal-form switch-groups">
           <p>Your study groups.</p>{groups.map(item => <button className="group-option" key={item._id} onClick={() => switchGroup(item._id)}><span className="group-icon">{item.name.slice(0, 1).toUpperCase()}</span><span><strong>{item.name}</strong><small>{item.members?.length || 0} members</small></span>{item._id === group._id && <Icon name="check" size={18} />}</button>)}
-          <button className="button button-outline full" onClick={() => setModal("create")}> <Icon name="plus" size={16} /> Create a new group</button>
         </div>}
       </Modal>}
       {notice && <div className="toast" role="status">{notice}</div>}
@@ -578,7 +594,7 @@ function AuthScreen({ mode, setMode, onSubmit, busy, error }) {
   </main>;
 }
 
-function Overview({ groupName, onNavigate, onInvite, onCreate, topics, userName, sessions, memberCount, members, subjectName, onNotice }) {
+function Overview({ groupName, onNavigate, onInvite, topics, userName, sessions, memberCount, members, subjectName, onNotice }) {
   const [secondsLeft, setSecondsLeft] = useState(25 * 60);
   const [timerRunning, setTimerRunning] = useState(false);
   const [focusMinutes, setFocusMinutes] = useState(() => Number(localStorage.getItem("studgr-focus-minutes") || 0));
@@ -603,7 +619,6 @@ function Overview({ groupName, onNavigate, onInvite, onCreate, topics, userName,
   return <>
     <div className="welcome-row">
       <div><p className="eyebrow">{new Intl.DateTimeFormat("en", { weekday: "long", day: "numeric", month: "long" }).format(new Date()).toUpperCase()} <span className="eyebrow-line" /></p><h1>A good day to<br className="mobile-break" /> make progress.</h1><p className="welcome-copy">Small steps, shared momentum. Welcome back, {userName.split(" ")[0]}.</p></div>
-      <button className="button button-outline create-button" onClick={onCreate}><Icon name="plus" size={16} /> Create a group</button>
     </div>
 
     <section className="hero-card">
@@ -643,7 +658,6 @@ function Overview({ groupName, onNavigate, onInvite, onCreate, topics, userName,
         <p className="members-caption">{memberCount} curious {memberCount === 1 ? "mind" : "minds"}, learning together.</p><button className="text-button" onClick={onInvite}>Invite a member <Icon name="arrow" size={15} /></button>
       </section>
     </div>
-    <button className="new-group-mobile" onClick={onCreate}><Icon name="plus" size={17} /> Create a group</button>
   </>;
 }
 
@@ -674,19 +688,36 @@ function Subjects({ group, selected, setSelected, topics, topicDraft, setTopicDr
   </div>;
 }
 
-function Materials({ resources, topics, subjects, selectedSubject, setSelectedSubject, onUpload, onOpen }) {
+function Materials({ resources, topics, subjects, selectedSubject, setSelectedSubject, canManage, onUpload, onRemove, onOpen }) {
+  const fileInput = useRef(null);
+  const [topic, setTopic] = useState("General resources");
+  const [uploading, setUploading] = useState(false);
+  useEffect(() => { setTopic("General resources"); }, [selectedSubject]);
   const visibleResources = resources.filter(resource => resource.subject === selectedSubject);
   const groups = [...new Set([...topics.map(topic => topic.title), ...visibleResources.map(resource => resource.topic)])];
   return <div className="page-section">
-    <div className="page-title-row"><div><p className="eyebrow">EVERYONE CAN LEARN FROM THESE</p><h1>Study materials</h1><p className="welcome-copy">Notes and resources, kept close to the topics they belong to.</p></div><label className="button button-dark upload-button" aria-disabled={!selectedSubject}><Icon name="upload" size={16} /> Add materials<input type="file" accept=".pdf,image/jpeg,image/png,image/webp" multiple hidden disabled={!selectedSubject} onChange={onUpload} /></label></div>
-    <div className="materials-filter"><label className="resource-topic-select"><span>Subject</span><select value={selectedSubject} onChange={event => setSelectedSubject(event.target.value)}>{subjects.map(subject => <option key={subject._id}>{subject.name}</option>)}</select></label><label className="resource-topic-select"><span>File topic</span><select id="resource-topic"><option>General resources</option>{topics.map(topic => <option key={topic._id}>{topic.title}</option>)}</select></label><span className="filter-label">Shared with all group members</span></div>
+    <div className="page-title-row"><div><p className="eyebrow">EVERYONE CAN LEARN FROM THESE</p><h1>Study materials</h1><p className="welcome-copy">Notes and resources, kept close to the topics they belong to.</p></div>
+      {canManage && <><button className="button button-dark" type="button" disabled={uploading || !selectedSubject} onClick={() => fileInput.current?.click()}><Icon name="upload" size={16} /> {uploading ? "Uploading…" : "Add materials"}</button>
+        <input ref={fileInput} type="file" accept=".pdf,image/jpeg,image/png,image/webp" multiple hidden onChange={async event => {
+          const input = event.currentTarget;
+          const files = Array.from(input.files || []);
+          input.value = "";
+          if (!files.length || !canManage) return;
+          setUploading(true);
+          try { await onUpload(files, topic, selectedSubject); } finally { setUploading(false); }
+        }} /></>}
+    </div>
+    <div className="materials-filter"><label className="resource-topic-select"><span>Subject</span><select value={selectedSubject} onChange={event => setSelectedSubject(event.target.value)}>{subjects.map(subject => <option key={subject._id}>{subject.name}</option>)}</select></label>
+      {canManage && <label className="resource-topic-select"><span>File topic</span><select value={topic} onChange={event => setTopic(event.target.value)}><option>General resources</option>{topics.map(item => <option key={item._id}>{item.title}</option>)}</select></label>}
+      <span className="filter-label">{canManage ? "Shared with all group members" : "View only for this subject"}</span></div>
+    {!subjects.length && <p className="no-resources">No subjects yet. The group owner can add subjects in Group settings.</p>}
     <div className="materials-groups">{groups.map(topic => {
       const items = visibleResources.filter(resource => resource.topic === topic);
       return <section className="material-topic" key={topic}><div className="material-topic-heading"><span className="topic-number">{String(groups.indexOf(topic) + 1).padStart(2, "0")}</span><div><h3>{topic}</h3><span>{items.length} {items.length === 1 ? "resource" : "resources"}</span></div></div>
         {items.length ? <div className="resource-grid">{items.map(resource => {
           const type = resource.mimeType === "application/pdf" ? "pdf" : "image";
           const meta = `${type === "pdf" ? "PDF" : "Image"} · ${(resource.size / 1024 / 1024).toFixed(1)} MB`;
-          return <article className="resource-card" key={resource.id}><div className={`resource-icon ${type}`}><Icon name={type === "image" ? "sun" : "file"} size={20} /></div><div className="resource-copy"><strong>{resource.name}</strong><small>{meta}</small></div><button className="icon-button small" aria-label={`Open ${resource.name}`} onClick={() => onOpen(resource)}>↗</button></article>;
+          return <article className="resource-card" key={resource.id}><div className={`resource-icon ${type}`}><Icon name={type === "image" ? "sun" : "file"} size={20} /></div><div className="resource-copy"><strong>{resource.name}</strong><small>{meta}</small></div><button className="icon-button small" aria-label={`Open ${resource.name}`} onClick={() => onOpen(resource)}>↗</button>{canManage && <button className="icon-button small" aria-label={`Remove ${resource.name}`} title="Remove material" onClick={() => onRemove(resource)}>×</button>}</article>;
         })}</div> : <p className="no-resources">No materials for this topic yet.</p>}
       </section>;
     })}</div>
