@@ -150,7 +150,10 @@ export default function App() {
         const response = await fetch("/api/auth/me", { credentials: "include" });
         if (response.status === 401) return;
         const result = await readApiResponse(response, "Could not check your session.");
-        if (active) setUser(result.user);
+        if (active) {
+          setUser(result.user);
+          if (result.user.isPlatformAdmin) setAdminOpen(true);
+        }
       } catch {
         if (active) setAuthError("Couldn’t connect to the account server. Try again once it is available.");
       } finally {
@@ -227,6 +230,7 @@ export default function App() {
       });
       const result = await readApiResponse(response, "Something went wrong. Please try again.");
       setUser(result.user);
+      if (result.user.isPlatformAdmin) setAdminOpen(true);
     } catch (error) {
       setAuthError(apiErrorMessage(error, "Something went wrong. Please try again.", "Couldn’t reach the server. Check that the API and MongoDB are running."));
     } finally {
