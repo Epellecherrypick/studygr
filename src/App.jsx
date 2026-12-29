@@ -310,6 +310,24 @@ export default function App() {
     }
   }
 
+  async function administerGroup(action, memberId) {
+    if (!group?._id) return;
+    const message = action === "rotate"
+      ? "Replace the invite link? The old link will stop working."
+      : "Remove this member from the group? Their lead assignments will be cleared.";
+    if (!window.confirm(message)) return;
+    try {
+      const base = `/api/groups/${group._id}`;
+      await apiRequest(action === "rotate" ? `${base}/invite/rotate` : `${base}/members/${memberId}`, {
+        method: action === "rotate" ? "POST" : "DELETE"
+      });
+      await reloadGroup(group._id);
+      showNotice(action === "rotate" ? "Invite link replaced." : "Member removed.");
+    } catch (error) {
+      showNotice(apiErrorMessage(error, "Could not update the group.", "Couldn’t reach the server to update the group."));
+    }
+  }
+
   const nav = [
     { label: "Overview", icon: "home" },
     { label: "Timetable", icon: "calendar" },
@@ -362,10 +380,7 @@ export default function App() {
     const title = topicDraft.trim();
     if (!title || !activeSubject) return;
     try {
-      const subjects = group.subjects.map(subject => subject._id === activeSubject._id
-        ? { ...subject, curriculum: [...(subject.curriculum || []), { title, done: false }] }
-        : subject);
-      await saveGroup({ subjects: serializeSubjects(subjects) });
+      await saveCurriculum([...(activeSubject.curriculum || []), { title, done: false }]);
       setTopicDraft("");
     } catch (error) {
       showNotice(apiErrorMessage(error, "Could not add that curriculum topic.", "Couldn’t reach the server to update the curriculum."));
@@ -374,13 +389,18 @@ export default function App() {
 
   async function updateTopic(topicId) {
     try {
-      const subjects = group.subjects.map(subject => subject._id === activeSubject?._id
-        ? { ...subject, curriculum: subject.curriculum.map(topic => topic._id === topicId ? { ...topic, done: !topic.done } : topic) }
-        : subject);
-      await saveGroup({ subjects: serializeSubjects(subjects) });
+      if (!activeSubject) return;
+      await saveCurriculum(activeSubject.curriculum.map(topic => topic._id === topicId ? { ...topic, done: !topic.done } : topic));
     } catch (error) {
       showNotice(apiErrorMessage(error, "Could not update that topic.", "Couldn’t reach the server to update the curriculum."));
     }
+  }
+
+  async function saveCurriculum(curriculum) {
+    if (!group?._id || !activeSubject?._id) return;
+    await apiRequest(`/api/groups/${group._id}/subjects/${activeSubject._id}/curriculum`,
+      jsonOptions("PATCH", { curriculum: curriculum.map(({ _id, title, done }) => ({ _id, title, done })) }));
+    await reloadGroup(group._id);
   }
 
   async function addResource(event) {
@@ -416,6 +436,7 @@ export default function App() {
   const activeSubject = group.subjects?.find(subject => subject.name === selectedSubject) || group.subjects?.[0] || null;
   const topics = activeSubject?.curriculum || [];
   const isOwner = String(group.owner?._id || group.owner) === String(user.id);
+  const canEditCurriculum = isOwner || Boolean(activeSubject?.lead && String(activeSubject.lead?._id || activeSubject.lead) === String(user.id));
   const initials = user.name.split(/\s+/).slice(0, 2).map(part => part[0]).join("").toUpperCase();
   return (
     <div className={`app-shell ${dark ? "dark" : ""}`}>
@@ -486,9 +507,9 @@ export default function App() {
             onNotice={showNotice}
           />}
           {page === "Timetable" && <Timetable sessions={sessions} onCreate={() => setModal("schedule")} canEdit={isOwner} />}
-          {page === "Subjects" && <Subjects group={group} selected={selectedSubject} setSelected={setSelectedSubject} topics={topics} topicDraft={topicDraft} setTopicDraft={setTopicDraft} addTopic={addTopic} updateTopic={updateTopic} canEdit={isOwner} />}
+          {page === "Subjects" && <Subjects group={group} selected={selectedSubject} setSelected={setSelectedSubject} topics={topics} topicDraft={topicDraft} setTopicDraft={setTopicDraft} addTopic={addTopic} updateTopic={updateTopic} canEdit={canEditCurriculum} />}
           {page === "Study materials" && <Materials resources={resources} topics={topics} subjects={group.subjects || []} selectedSubject={selectedSubject || activeSubject?.name || ""} setSelectedSubject={setSelectedSubject} onUpload={addResource} onOpen={resource => window.open(`/api/groups/${group._id}/resources/${resource.id}/file`, "_blank", "noopener")} />}
-          {page === "Group settings" && <Settings group={group} groupName={groupName} onInvite={() => setModal("invite")} onCreate={() => setModal("schedule")} onSave={saveGroup} onNotice={showNotice} canEdit={isOwner} />}
+          {page === "Group settings" && <Settings group={group} groupName={groupName} onInvite={() => setModal("invite")} onCreate={() => setModal("schedule")} onSave={saveGroup} onNotice={showNotice} canEdit={isOwner} onAdmin={administerGroup} />}
         </div>
       </main>
 
@@ -672,7 +693,7 @@ function Materials({ resources, topics, subjects, selectedSubject, setSelectedSu
   </div>;
 }
 
-function Settings({ group, groupName, onInvite, onCreate, onSave, onNotice, canEdit }) {
+function Settings({ group, groupName, onInvite, onCreate, onSave, onNotice, canEdit, onAdmin }) {
   const [subjectDraft, setSubjectDraft] = useState("");
   const [nameDraft, setNameDraft] = useState(groupName);
   const [descriptionDraft, setDescriptionDraft] = useState(group.description || "");
@@ -723,6 +744,13 @@ function Settings({ group, groupName, onInvite, onCreate, onSave, onNotice, canE
       </section>
       <section className="settings-card group-details"><div className="settings-heading"><span className="settings-icon"><Icon name="users" size={18} /></span><div><h3>Group details</h3><p>Basics for your study room.</p></div></div><label className="detail-label">Group name<input value={nameDraft} maxLength="80" disabled={!canEdit} onChange={event => setNameDraft(event.target.value)} /></label><label className="detail-label">Description<textarea value={descriptionDraft} maxLength="500" disabled={!canEdit} onChange={event => setDescriptionDraft(event.target.value)} /></label><div className="detail-row"><span>Members</span><strong>{members.length}</strong></div><div className="detail-row"><span>Group owner</span><strong>{group.owner?.name || "Group owner"}</strong></div>{canEdit && <button className="button button-dark full" onClick={() => save({ name: nameDraft, description: descriptionDraft }, "Group settings saved.")}>Save changes</button>}</section>
       <section className="settings-card invite-settings"><div className="settings-heading"><span className="settings-icon"><Icon name="link" size={18} /></span><div><h3>Invite your group</h3><p>Share a link with your classmates.</p></div></div><div className="member-stack compact">{members.slice(0, 4).map(member => <Avatar key={member._id} initials={member.name.split(/\s+/).slice(0, 2).map(part => part[0]).join("").toUpperCase()} />)}{members.length > 4 && <span className="avatar extra-members">+{members.length - 4}</span>}</div><button className="button button-outline full" onClick={onInvite}>Share group invite <Icon name="arrow" size={15} /></button></section>
+      <section className="settings-card"><div className="settings-heading"><span className="settings-icon"><Icon name="users" size={18} /></span><div><h3>Group members</h3><p>Manage membership and invite access.</p></div></div>
+        {members.map(member => <div className="assignment-row" key={member._id}><span>{member.name}</span>
+          {String(member._id) === String(group.owner?._id || group.owner) ? <small>Owner</small> :
+            canEdit && <button className="button button-outline" onClick={() => onAdmin("remove", member._id)}>Remove</button>}
+        </div>)}
+        {canEdit && <button className="button button-outline full" onClick={() => onAdmin("rotate")}>Replace invite link</button>}
+      </section>
     </div>
   </div>;
 }

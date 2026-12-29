@@ -16,30 +16,19 @@ import jwt from "jsonwebtoken";
 import multer from "multer";
 import { v2 as cloudinary } from "cloudinary";
 import { Group, Resource, User } from "./models.js";
+import { getConfig } from "./config.js";
 
 const app = express();
-const port = Number(process.env.PORT || 5000);
-const jwtSecret = process.env.JWT_SECRET;
+const { port, jwtSecret, mongoUri, mongoDbName, cloudinary: cloudinaryConfig, hasCloudinary: hasCloudinaryCredentials } = getConfig();
 const currentDir = path.dirname(fileURLToPath(import.meta.url));
 const uploadDir = path.join(currentDir, "uploads");
-const hasCloudinaryCredentials = Boolean(
-  process.env.CLOUDINARY_CLOUD_NAME && process.env.CLOUDINARY_API_KEY && process.env.CLOUDINARY_API_SECRET
-);
 
-if (!jwtSecret || jwtSecret.length < 32) throw new Error("JWT_SECRET must be configured with at least 32 characters.");
-if (process.env.NODE_ENV === "production" && !hasCloudinaryCredentials) {
-  throw new Error("Cloudinary credentials must be configured for production file storage.");
-}
 fs.mkdirSync(uploadDir, { recursive: true });
 if (hasCloudinaryCredentials) {
-  cloudinary.config({
-    cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
-    api_key: process.env.CLOUDINARY_API_KEY,
-    api_secret: process.env.CLOUDINARY_API_SECRET,
-    secure: true
-  });
+  cloudinary.config(cloudinaryConfig);
 }
 
+if (process.env.RENDER) app.set("trust proxy", 1);
 app.use(helmet());
 app.use(cors({
   origin: process.env.CLIENT_ORIGIN || (process.env.NODE_ENV === "production" ? false : "http://localhost:5173"),
@@ -101,6 +90,38 @@ function requireOwner(req, res, next) {
   return next();
 }
 
+app.post("/api/groups/:groupId/invite/rotate", requireAuth, loadGroup, requireOwner, async (req, res, next) => {
+  try {
+    req.group.inviteCode = crypto.randomBytes(12).toString("base64url");
+    await req.group.save();
+    return res.json({ inviteCode: req.group.inviteCode });
+  } catch (error) {
+    return next(error);
+  }
+});
+
+app.delete("/api/groups/:groupId/members/:memberId", requireAuth, loadGroup, requireOwner, async (req, res, next) => {
+  try {
+    const { memberId } = req.params;
+    if (!mongoose.isObjectIdOrHexString(memberId)) return res.status(400).json({ error: "Invalid member ID." });
+    if (req.group.owner.equals(memberId)) return res.status(400).json({ error: "The group owner cannot be removed." });
+    if (!req.group.members.some(member => member.equals(memberId))) {
+      return res.status(404).json({ error: "Group member not found." });
+    }
+    req.group.members = req.group.members.filter(member => !member.equals(memberId));
+    for (const subject of req.group.subjects) {
+      if (subject.lead?.equals(memberId)) subject.lead = null;
+    }
+    for (const session of req.group.timetable) {
+      if (session.lead?.equals(memberId)) session.lead = null;
+    }
+    await req.group.save();
+    return res.json({ status: "ok" });
+  } catch (error) {
+    return next(error);
+  }
+});
+
 const storage = multer.memoryStorage();
 const avatarUpload = multer({
   storage,
@@ -125,7 +146,7 @@ async function storeUpload(file, folder) {
     const result = await new Promise((resolve, reject) => {
       const stream = cloudinary.uploader.upload_stream({
         folder: `studgr/${folder}`,
-        public_id: crypto.randomUUID(),
+        public_id: crypto.randomUUID() + (resourceType === "raw" ? ".pdf" : ""),
         resource_type: resourceType,
         type: "authenticated",
         headers: "X-Robots-Tag: noindex"
@@ -135,6 +156,7 @@ async function storeUpload(file, folder) {
     return { storedName: "", cloudinaryPublicId: result.public_id, cloudinaryResourceType: resourceType };
   }
   const storedName = `${crypto.randomUUID()}${path.extname(file.originalname).toLowerCase()}`;
+  await fs.promises.mkdir(uploadDir, { recursive: true });
   await fs.promises.writeFile(path.join(uploadDir, storedName), file.buffer);
   return { storedName, cloudinaryPublicId: "", cloudinaryResourceType: resourceType };
 }
@@ -168,7 +190,9 @@ async function streamStoredUpload(res, file, mimeType, originalName) {
     secure: true,
     sign_url: true
   };
-  if (file.cloudinaryResourceType === "raw") options.format = path.extname(originalName).slice(1);
+  if (file.cloudinaryResourceType === "raw" && !path.extname(file.cloudinaryPublicId)) {
+    options.format = path.extname(originalName).slice(1);
+  }
   const url = cloudinary.url(file.cloudinaryPublicId, options);
   const response = await fetch(url);
   if (!response.ok || !response.body) throw new Error("Cloudinary could not deliver the stored file.");
@@ -184,7 +208,10 @@ function userResponse(user) {
   };
 }
 
-app.get("/api/health", (_req, res) => res.json({ status: "ok" }));
+app.get("/api/health", (_req, res) => {
+  const ready = mongoose.connection.readyState === 1;
+  return res.status(ready ? 200 : 503).json({ status: ready ? "ok" : "unavailable" });
+});
 
 app.post("/api/auth/register", authLimiter, async (req, res, next) => {
   try {
@@ -399,6 +426,30 @@ app.patch("/api/groups/:groupId", requireAuth, loadGroup, requireOwner, async (r
   }
 });
 
+app.patch("/api/groups/:groupId/subjects/:subjectId/curriculum", requireAuth, loadGroup, async (req, res, next) => {
+  try {
+    const subject = req.group.subjects.find(item => String(item._id) === req.params.subjectId);
+    if (!subject) return res.status(404).json({ error: "Subject not found." });
+    if (!req.group.owner.equals(req.userId) && !subject.lead?.equals(req.userId)) {
+      return res.status(403).json({ error: "Only the group owner or this subject's lead can edit its curriculum." });
+    }
+    const topics = req.body.curriculum;
+    if (!Array.isArray(topics) || topics.length > 200 || topics.some(topic =>
+      !topic || typeof topic.title !== "string" || !topic.title.trim() || topic.title.trim().length > 160 ||
+      (topic._id && !subject.curriculum.some(existing => String(existing._id) === String(topic._id)))
+    )) return res.status(400).json({ error: "Provide valid curriculum topics." });
+    subject.curriculum = topics.map(topic => ({
+      ...(topic._id ? { _id: topic._id } : {}),
+      title: topic.title.trim(),
+      done: Boolean(topic.done)
+    }));
+    await req.group.save();
+    return res.json({ status: "ok" });
+  } catch (error) {
+    return next(error);
+  }
+});
+
 app.post("/api/groups/:groupId/resources", requireAuth, loadGroup, upload.array("files", 5), async (req, res, next) => {
   try {
     if (!req.files?.length) return res.status(400).json({ error: "Choose at least one PDF or image to upload." });
@@ -487,5 +538,15 @@ app.use((error, _req, res, _next) => {
   return res.status(500).json({ error: "Something went wrong. Please try again." });
 });
 
-await mongoose.connect(process.env.MONGODB_URI || "mongodb://127.0.0.1:27017/studgr");
-app.listen(port, () => console.log(`studgr API listening on http://localhost:${port}`));
+try {
+  await mongoose.connect(mongoUri, { ...(mongoDbName ? { dbName: mongoDbName } : {}), serverSelectionTimeoutMS: 10000 });
+  app.listen(port, () => console.log(`studgr API listening on http://localhost:${port}`));
+} catch (error) {
+  const detail = /querySrv|ENOTFOUND|ECONNREFUSED.*_mongodb/i.test(error.message)
+    ? "Atlas DNS lookup failed. Check the cluster hostname and your DNS resolver."
+    : /authentication|bad auth/i.test(error.message)
+      ? "Check the database user, password and URL encoding."
+      : "Check MONGODB_URI, Atlas network access and database availability.";
+  console.error(`MongoDB connection failed. ${detail} (${error.name})`);
+  process.exitCode = 1;
+}
