@@ -22,7 +22,10 @@ import { clearAdminCookie, createAdminRouter, isAdminEmail } from "./admin.js";
 import { describeMongoError } from "./mongoDiagnostics.js";
 
 const app = express();
-const { port, jwtSecret, mongoUri, mongoDbName, adminEmail, adminSecret, cloudinary: cloudinaryConfig, hasCloudinary: hasCloudinaryCredentials } = getConfig();
+const { port, jwtSecret, mongoUri, mongoDbName, adminEmail, adminSecret, adminConfigIncomplete, cloudinary: cloudinaryConfig, hasCloudinary: hasCloudinaryCredentials } = getConfig();
+if (adminConfigIncomplete) {
+  console.warn("Platform admin disabled. Set a valid ADMIN_EMAIL and a random ADMIN_ACCESS_SECRET of at least 32 characters to enable it.");
+}
 const currentDir = path.dirname(fileURLToPath(import.meta.url));
 const uploadDir = path.join(currentDir, "uploads");
 

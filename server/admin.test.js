@@ -9,7 +9,11 @@ import { getConfig } from "./config.js";
 test("admin configuration requires both email and a strong access key", () => {
   const base = { MONGODB_URI: "mongodb://127.0.0.1:27017/studgr", JWT_SECRET: "j".repeat(32) };
   assert.equal(getConfig(base).adminEmail, "");
-  assert.throws(() => getConfig({ ...base, ADMIN_EMAIL: "admin@example.com" }), /ADMIN_ACCESS_SECRET/);
+  const incomplete = getConfig({ ...base, ADMIN_EMAIL: "admin@example.com" });
+  assert.equal(incomplete.adminConfigIncomplete, true);
+  assert.equal(incomplete.adminEmail, "");
+  assert.equal(incomplete.adminSecret, "");
+  assert.equal(getConfig({ ...base, ADMIN_EMAIL: "invalid", ADMIN_ACCESS_SECRET: "s".repeat(32) }).adminSecret, "");
   assert.equal(getConfig({ ...base, ADMIN_EMAIL: " Admin@Example.com ", ADMIN_ACCESS_SECRET: "s".repeat(32) }).adminEmail, "admin@example.com");
   assert.equal(isAdminEmail(" ADMIN@example.com ", "admin@example.com"), true);
   assert.equal(isAdminEmail("other@example.com", "admin@example.com"), false);

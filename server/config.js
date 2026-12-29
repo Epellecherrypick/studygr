@@ -21,14 +21,15 @@ export function getConfig(env = process.env) {
   }
   const port = Number(env.PORT || 5000);
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("PORT must be a valid TCP port.");
-  const adminEmail = env.ADMIN_EMAIL?.trim().toLowerCase() || "";
-  const adminSecret = env.ADMIN_ACCESS_SECRET || "";
-  if ((adminEmail || adminSecret) && (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(adminEmail) || adminSecret.length < 32)) {
-    throw new Error("Set ADMIN_EMAIL and a random ADMIN_ACCESS_SECRET of at least 32 characters together.");
-  }
+  const requestedAdminEmail = env.ADMIN_EMAIL?.trim().toLowerCase() || "";
+  const requestedAdminSecret = env.ADMIN_ACCESS_SECRET?.trim() || "";
+  const adminEnabled = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(requestedAdminEmail) && requestedAdminSecret.length >= 32;
+  const adminConfigIncomplete = Boolean(requestedAdminEmail || requestedAdminSecret) && !adminEnabled;
+  const adminEmail = adminEnabled ? requestedAdminEmail : "";
+  const adminSecret = adminEnabled ? requestedAdminSecret : "";
   return {
     production, mongoUri, jwtSecret, cloudinary, hasCloudinary, port,
-    adminEmail, adminSecret,
+    adminEmail, adminSecret, adminConfigIncomplete,
     mongoDbName: env.MONGODB_DB_NAME?.trim() || undefined
   };
 }

@@ -35,7 +35,7 @@ The group creator can edit group settings, assign subject leads, manage the time
 
 ## Platform administration
 
-Set `ADMIN_EMAIL` and a random `ADMIN_ACCESS_SECRET` of at least 32 characters in the server environment. Leave both blank to disable platform administration. Sign in with the matching account, open **Admin dashboard**, and enter the access key from the server environment. The dashboard provides read-only, searchable lists of users and groups and locks after 15 minutes or when you exit.
+Set `ADMIN_EMAIL` and a random `ADMIN_ACCESS_SECRET` of at least 32 characters in the server environment. Leave both blank to disable platform administration. Incomplete or invalid settings disable admin access and produce a startup warning while the app continues running. Sign in with the matching account, open **Admin dashboard**, and enter the access key from the server environment. The dashboard provides read-only, searchable lists of users and groups and locks after 15 minutes or when you exit.
 
 Keep the access key private and rotate it if exposed. Account emails are not currently verified, so the separate access key is required for platform access. The dashboard does not expose passwords, invite codes, or stored files.
 
