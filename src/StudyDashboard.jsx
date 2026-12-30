@@ -9,6 +9,8 @@ const subjects = [
 
 const labs = [
   { id: "atom-builder", subject: "chemistry", name: "Atom Builder", description: "Adjust protons, neutrons and electrons to explore elements and ions.", component: lazy(() => import("./Science-lab/AtomBuilder.jsx")) },
+  { id: "periodic-table", subject: "chemistry", name: "Periodic Table", description: "Search and filter the first 36 elements, then inspect their atomic properties and isotopes.", ownControls: true, component: lazy(() => import("./Science-lab/PeriodicTable.jsx")) },
+  { id: "bonding", subject: "chemistry", name: "Bonding Lab", description: "Choose two elements to explore bonding, molecular shapes and electron interactions.", ownControls: true, component: lazy(() => import("./Science-lab/BondingLab.jsx")) },
   { id: "cell-transport", subject: "biology", name: "Cell Transport Lab", description: "Explore how solute concentration affects water movement across a cell membrane.", component: lazy(() => import("./Science-lab/CellTransportLab.jsx")) },
   { id: "pendulum", subject: "physics", name: "Pendulum Lab", description: "Change length, gravity and starting angle to explore pendulum motion.", component: lazy(() => import("./Science-lab/PendulumLab.jsx")) },
   { id: "waves", subject: "physics", name: "Wave Simulator", description: "Experiment with frequency, wavelength and amplitude.", component: lazy(() => import("./Science-lab/WaveSimulator.jsx")) }
@@ -29,11 +31,12 @@ function LabCard({ lab }) {
   </a>;
 }
 
-function LabStage({ Lab }) {
+function LabStage({ Lab, ownControls }) {
   const [paused, setPaused] = useState(() => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   return <div className={`lab-stage ${paused ? "is-paused" : ""}`}>
-    <div className="lab-controls"><span>Interactive model</span>
+    {!ownControls && <div className="lab-controls"><span>Interactive model</span>
       <button type="button" onClick={() => setPaused(value => !value)}>{paused ? "Play animation" : "Pause animation"}</button></div>
+    }
     <Suspense fallback={<p>Loading interactive lab…</p>}><Lab paused={paused} /></Suspense>
   </div>;
 }
@@ -52,7 +55,7 @@ export default function StudyDashboard({ route }) {
         <a className="study-back" href="#/study/labs">← All science labs</a>
         <p className="study-eyebrow">{subjects.find(item => item.id === lab.subject)?.name} · Interactive lab</p>
         <h1>{lab.name}</h1><p className="study-intro">{lab.description}</p>
-        <LabStage key={lab.id} Lab={Lab} />
+        <LabStage key={lab.id} Lab={Lab} ownControls={lab.ownControls} />
       </> : subject ? <>
         <a className="study-back" href="#/study">← Study and Learn</a>
         <p className="study-eyebrow">Subject</p><h1>{subject.name}</h1><p className="study-intro">{subject.description}</p>

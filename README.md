@@ -45,7 +45,7 @@ The Render free web service may spin down while idle, so the first request after
 
 ## Current product scope
 
-- Study and Learn is available without signing in or joining a group at `#/study`. Science Lab includes the supplied atom, cell transport, pendulum, and wave models.
+- Study and Learn is available without signing in or joining a group at `#/study`. Science Lab includes the atom, periodic table, bonding, cell transport, pendulum, and wave models. The bonding lab imports its components and data from `New/bonding-lab`, which must be included in the deployment.
 - Group materials support PDF, JPEG, PNG, WebP, and modern Word `.docx` files. Word previews use Mammoth and sanitized HTML. Complex page layouts may differ from the original, which remains available to download. Legacy `.doc` files are unsupported.
 
 - Group creation is free. Group details, memberships, invitations, subjects, curricula, and timetables are stored in MongoDB.

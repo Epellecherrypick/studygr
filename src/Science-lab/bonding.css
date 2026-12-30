@@ -1,0 +1,82 @@
+.bonding-lab {
+  --bg: #0d1326;
+  --panel: #151e38;
+  --line: #2a3658;
+  --ink: #e8edf7;
+  --dim: #9aa6c4;
+  --a: #ffc43d;
+  --b: #3fe0d0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 16px/1.55 system-ui, "Segoe UI", sans-serif;
+}
+.bonding-lab * { box-sizing: border-box; }
+.bonding-lab .bonding-workspace { max-width: 1280px; margin: auto; padding: 24px 16px 48px; }
+.bonding-lab h1 { font: 700 2.4rem/1.1 Georgia, serif; margin: 0; }
+.bonding-lab header p { margin: 6px 0 20px; color: var(--dim); }
+.bonding-lab h2 { font: 700 1.3rem Georgia, serif; margin: 0 0 6px; }
+.bonding-lab h3 { font-size: 1rem; margin: 22px 0 6px; color: var(--a); }
+.bonding-lab button, .bonding-lab select { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; cursor: pointer; }
+.bonding-lab button:hover, .bonding-lab button.on { border-color: var(--a); }
+.bonding-lab :focus-visible { outline: 2px solid var(--b); outline-offset: 2px; }
+.bonding-lab .picker { display: grid; grid-template-columns: auto 1fr; gap: 12px 20px; margin-bottom: 16px; }
+.bonding-lab .slots { display: flex; gap: 10px; }
+.bonding-lab .slot { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 112px; }
+.bonding-lab .slot b { font-size: 2.4rem; line-height: 1.2; }
+.bonding-lab .slot small, .bonding-lab .slot span { color: var(--dim); font-size: .8rem; }
+.bonding-lab .slot.s0 b { color: var(--a); }
+.bonding-lab .slot.s1 b { color: var(--b); }
+.bonding-lab .slot.on { border-width: 3px; }
+.bonding-lab .table { display: grid; grid-template-columns: repeat(8, minmax(0, 52px)); gap: 4px; }
+.bonding-lab .cell { position: relative; padding: 8px 0 3px; font-weight: 700; border-bottom-width: 3px; }
+.bonding-lab .cell i { position: absolute; top: 0; left: 4px; font: 400 .6rem system-ui; color: var(--dim); }
+.bonding-lab .cell.metal { border-bottom-color: #b58cff; }
+.bonding-lab .cell.nonmetal { border-bottom-color: #4cd964; }
+.bonding-lab .cell.metalloid { border-bottom-color: #d9b98c; }
+.bonding-lab .cell.noble { border-bottom-color: #9be7e0; }
+.bonding-lab .presets { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; color: var(--dim); }
+.bonding-lab .presets button { font-size: .85rem; padding: 3px 10px; }
+.bonding-lab .work { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.bonding-lab .stage, .bonding-lab .explain { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px; }
+.bonding-lab .stage { position: sticky; top: 8px; }
+.bonding-lab svg { width: 100%; display: block; background: radial-gradient(circle at 50% 45%, #1d2a4d, #0b1020 75%); border-radius: 10px; user-select: none; }
+.bonding-lab .sym { text-anchor: middle; font-weight: 700; fill: #0b1020; }
+.bonding-lab .charge, .bonding-lab .delta, .bonding-lab .note, .bonding-lab .pole { fill: var(--ink); text-anchor: middle; }
+.bonding-lab .charge { font-weight: 700; font-size: 20px; }
+.bonding-lab .delta { font-size: 17px; fill: #ff9ec4; }
+.bonding-lab .note { font-size: 15px; }
+.bonding-lab .pole { font-size: 52px; }
+.bonding-lab .bondline { stroke: #56679c; stroke-linecap: round; opacity: .45; }
+.bonding-lab .stub { stroke: #56679c; stroke-width: 3; stroke-dasharray: 6 5; }
+.bonding-lab .attract { stroke: var(--ink); stroke-dasharray: 2 8; opacity: .6; }
+.bonding-lab .caption { min-height: 5em; margin: 10px 2px; }
+.bonding-lab .controls, .bonding-lab .toggles, .bonding-lab .tabs { display: flex; gap: 10px; align-items: center; }
+.bonding-lab .controls input { flex: 1; min-width: 0; accent-color: var(--a); }
+.bonding-lab .play { min-width: 75px; }
+.bonding-lab .toggles, .bonding-lab .tabs { flex-wrap: wrap; }
+.bonding-lab .toggles { margin-top: 10px; }
+.bonding-lab .toggles span, .bonding-lab .small { color: var(--dim); font-size: .85rem; }
+.bonding-lab .toggles input { margin-right: 6px; }
+.bonding-lab .tabs { gap: 6px; margin-bottom: 8px; }
+.bonding-lab .formula b { font-size: 1.5rem; margin-right: 8px; }
+.bonding-lab .formula { margin: 0; }
+.bonding-lab .analogy { color: var(--dim); font-style: italic; }
+.bonding-lab .steps { padding-left: 20px; }
+.bonding-lab .steps button { border: 0; background: none; padding: 0; font-weight: 700; text-align: left; }
+.bonding-lab .steps li { margin-bottom: 8px; opacity: .65; }
+.bonding-lab .steps li.now { opacity: 1; }
+.bonding-lab .steps li.now button { color: var(--a); }
+.bonding-lab .steps p { margin: 2px 0; }
+.bonding-lab table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+.bonding-lab th, .bonding-lab td { border-bottom: 1px solid var(--line); padding: 5px; text-align: left; }
+.bonding-lab dl { margin: 8px 0; }
+.bonding-lab .fact { display: flex; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--line); padding: 4px 0; }
+.bonding-lab dt { color: var(--dim); }
+.bonding-lab dd { margin: 0; text-align: right; }
+.bonding-lab .callout { border: 1px solid var(--a); border-radius: 8px; padding: 8px 10px; }
+.bonding-lab .meter { position: relative; height: 10px; border-radius: 5px; background: linear-gradient(90deg, #3fe0d0 0 12%, #8fb4ff 12% 52%, #ff6b9d 52%); }
+.bonding-lab .meter span { position: absolute; top: -4px; width: 5px; height: 18px; margin-left: -2px; background: white; border-radius: 2px; }
+@media (max-width: 900px) {
+  .bonding-lab .work, .bonding-lab .picker { grid-template-columns: minmax(0, 1fr); }
+  .bonding-lab .stage { position: static; }
+}
