@@ -129,6 +129,7 @@ app.delete("/api/groups/:groupId/members/:memberId", requireAuth, loadGroup, req
 });
 
 const storage = multer.memoryStorage();
+const docxMime = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 const avatarUpload = multer({
   storage,
   limits: { fileSize: 5 * 1024 * 1024, files: 1 },
@@ -141,18 +142,21 @@ const upload = multer({
   storage,
   limits: { fileSize: 10 * 1024 * 1024, files: 5 },
   fileFilter: (_req, file, callback) => {
-    const isAllowed = file.mimetype === "application/pdf" || ["image/jpeg", "image/png", "image/webp"].includes(file.mimetype);
-    callback(isAllowed ? null : new Error("Only PDF, JPEG, PNG, and WebP files are supported."), isAllowed);
+    const isDocx = path.extname(file.originalname).toLowerCase() === ".docx" && [docxMime, "application/octet-stream"].includes(file.mimetype);
+    if (isDocx) file.mimetype = docxMime;
+    const isAllowed = isDocx || file.mimetype === "application/pdf" || ["image/jpeg", "image/png", "image/webp"].includes(file.mimetype);
+    callback(isAllowed ? null : new Error("Only PDF, DOCX, JPEG, PNG, and WebP files are supported."), isAllowed);
   }
 });
 
 async function storeUpload(file, folder) {
-  const resourceType = file.mimetype === "application/pdf" ? "raw" : "image";
+  const resourceType = ["application/pdf", docxMime].includes(file.mimetype) ? "raw" : "image";
+  const extension = file.mimetype === "application/pdf" ? ".pdf" : file.mimetype === docxMime ? ".docx" : "";
   if (hasCloudinaryCredentials) {
     const result = await new Promise((resolve, reject) => {
       const stream = cloudinary.uploader.upload_stream({
         folder: `studgr/${folder}`,
-        public_id: crypto.randomUUID() + (resourceType === "raw" ? ".pdf" : ""),
+        public_id: crypto.randomUUID() + extension,
         resource_type: resourceType,
         type: "authenticated",
         headers: "X-Robots-Tag: noindex"
@@ -462,7 +466,10 @@ app.patch("/api/groups/:groupId/subjects/:subjectId/curriculum", requireAuth, lo
 
 app.post("/api/groups/:groupId/resources", requireAuth, loadGroup, upload.array("files", 5), async (req, res, next) => {
   try {
-    if (!req.files?.length) return res.status(400).json({ error: "Choose at least one PDF or image to upload." });
+    if (!req.files?.length) return res.status(400).json({ error: "Choose at least one PDF, DOCX, or image to upload." });
+    if (req.files.some(file => file.mimetype === docxMime && !file.buffer.subarray(0, 4).equals(Buffer.from([0x50, 0x4b, 0x03, 0x04])))) {
+      return res.status(400).json({ error: "The Word document is not a valid DOCX file." });
+    }
     const subject = typeof req.body.subject === "string" ? req.body.subject.trim() : "";
     const topic = typeof req.body.topic === "string" ? req.body.topic.trim() : "General resources";
     if (!subject || subject.length > 80 || topic.length > 160) return res.status(400).json({ error: "A valid subject and topic are required." });

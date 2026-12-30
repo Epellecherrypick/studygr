@@ -1,6 +1,22 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { canManageMaterials } from "../shared/materialPermissions.js";
 import AdminDashboard from "./AdminDashboard.jsx";
+import WordPreview, { DOCX_MIME } from "./WordPreview.jsx";
+
+const StudyDashboard = lazy(() => import("./StudyDashboard.jsx"));
+
+export default function App() {
+  const [route, setRoute] = useState(() => window.location.hash);
+  useEffect(() => {
+    const update = () => setRoute(window.location.hash);
+    window.addEventListener("hashchange", update);
+    return () => window.removeEventListener("hashchange", update);
+  }, []);
+  if (route === "#/study" || route.startsWith("#/study/")) {
+    return <Suspense fallback={<p role="status">Loading Study and Learn…</p>}><StudyDashboard route={route} /></Suspense>;
+  }
+  return <WorkspaceApp />;
+}
 
 class ApiResponseError extends Error {}
 
@@ -123,9 +139,10 @@ function Avatar({ initials = "AO", className = "", src = "" }) {
   return <span className={`avatar ${className}`} aria-label="Profile">{src ? <img src={src} alt="" /> : initials}</span>;
 }
 
-export default function App() {
+function WorkspaceApp() {
   const [user, setUser] = useState(null);
   const [adminOpen, setAdminOpen] = useState(false);
+  const [wordResource, setWordResource] = useState(null);
   const [authMode, setAuthMode] = useState("login");
   const [authBusy, setAuthBusy] = useState(false);
   const [authError, setAuthError] = useState("");
@@ -451,10 +468,16 @@ export default function App() {
     }
   }
 
+  function openResource(resource) {
+    const url = `/api/groups/${group._id}/resources/${resource.id}/file`;
+    if (resource.mimeType === DOCX_MIME) setWordResource({ resource, url });
+    else window.open(url, "_blank", "noopener");
+  }
+
   if (authChecking) return <div className="auth-loading">studgr<span>.</span></div>;
   if (!user) return <AuthScreen mode={authMode} setMode={mode => { setAuthMode(mode); setAuthError(""); }} onSubmit={submitAuth} busy={authBusy} error={authError} />;
   if (adminOpen && user.isPlatformAdmin) return <AdminDashboard onClose={() => setAdminOpen(false)} />;
-  if (!group) return <main className="auth-page"><div className="auth-top"><a className="brand" href="#"><span className="brand-mark">s.</span><span>studgr</span></a><span>Good company. Better focus.</span></div><section className="auth-card"><div className="auth-card-heading"><p className="eyebrow">YOUR STUDY SPACE</p><h2>{groupBusy ? "Loading your groups…" : "Create your first study group"}</h2><p>{groupBusy ? "Just a moment." : "Create a free space and invite your people to study together."}</p></div>{!groupBusy && <button className="button button-dark full" onClick={() => setModal("create")}>Create a study group <Icon name="arrow" size={16} /></button>}{user.isPlatformAdmin && <button className="button button-outline full" onClick={() => setAdminOpen(true)}>Admin dashboard</button>}</section>{modal === "create" && <Modal title={modalTitle(modal)} onClose={() => setModal("")}><form className="modal-form" onSubmit={createGroup}><p>Start a focused space for your people. Group creation is free.</p><label>Group name<input name="name" autoFocus required minLength="2" maxLength="80" placeholder="e.g. Sunday Study Club" /></label><label>Short description<textarea name="description" maxLength="500" placeholder="What are you studying together?" rows="3" /></label><button className="button button-dark full" disabled={groupBusy} type="submit">{groupBusy ? "Creating…" : "Create group"} <Icon name="arrow" size={16} /></button></form></Modal>}</main>;
+  if (!group) return <main className="auth-page"><div className="auth-top"><a className="brand" href="#"><span className="brand-mark">s.</span><span>studgr</span></a><a className="study-entry" href="#/study">Study and Learn</a></div><section className="auth-card"><div className="auth-card-heading"><p className="eyebrow">YOUR STUDY SPACE</p><h2>{groupBusy ? "Loading your groups…" : "Create your first study group"}</h2><p>{groupBusy ? "Just a moment." : "Create a free space and invite your people to study together."}</p></div>{!groupBusy && <button className="button button-dark full" onClick={() => setModal("create")}>Create a study group <Icon name="arrow" size={16} /></button>}{user.isPlatformAdmin && <button className="button button-outline full" onClick={() => setAdminOpen(true)}>Admin dashboard</button>}</section>{modal === "create" && <Modal title={modalTitle(modal)} onClose={() => setModal("")}><form className="modal-form" onSubmit={createGroup}><p>Start a focused space for your people. Group creation is free.</p><label>Group name<input name="name" autoFocus required minLength="2" maxLength="80" placeholder="e.g. Sunday Study Club" /></label><label>Short description<textarea name="description" maxLength="500" placeholder="What are you studying together?" rows="3" /></label><button className="button button-dark full" disabled={groupBusy} type="submit">{groupBusy ? "Creating…" : "Create group"} <Icon name="arrow" size={16} /></button></form></Modal>}</main>;
 
   const groupName = group.name;
   const sessions = (group.timetable || []).map(displaySession);
@@ -477,6 +500,7 @@ export default function App() {
         </button>
         <div className="side-label nav-label">STUDY ROOM</div>
         <nav className="main-nav" aria-label="Main navigation">
+          <a className="nav-item study-nav-link" href="#/study"><Icon name="book" size={17} /><span>Study and Learn</span></a>
           {nav.map(item => (
             <button key={item.label} className={`nav-item ${page === item.label ? "active" : ""}`} onClick={() => navigateToPage(item.label)}>
               <Icon name={item.icon} size={17} /><span>{item.label}</span>
@@ -533,7 +557,7 @@ export default function App() {
           />}
           {page === "Timetable" && <Timetable sessions={sessions} onCreate={() => setModal("schedule")} canEdit={isOwner} />}
           {page === "Subjects" && <Subjects group={group} selected={selectedSubject} setSelected={setSelectedSubject} topics={topics} topicDraft={topicDraft} setTopicDraft={setTopicDraft} addTopic={addTopic} updateTopic={updateTopic} canEdit={canEditCurriculum} />}
-          {page === "Study materials" && <Materials resources={resources} topics={topics} subjects={group.subjects || []} selectedSubject={selectedSubject || activeSubject?.name || ""} setSelectedSubject={setSelectedSubject} canManage={canManageMaterials(group, selectedSubject || activeSubject?.name, user.id)} onUpload={addResource} onRemove={removeResource} onOpen={resource => window.open(`/api/groups/${group._id}/resources/${resource.id}/file`, "_blank", "noopener")} />}
+          {page === "Study materials" && <Materials resources={resources} topics={topics} subjects={group.subjects || []} selectedSubject={selectedSubject || activeSubject?.name || ""} setSelectedSubject={setSelectedSubject} canManage={canManageMaterials(group, selectedSubject || activeSubject?.name, user.id)} onUpload={addResource} onRemove={removeResource} onOpen={openResource} />}
           {page === "Group settings" && <Settings group={group} groupName={groupName} onInvite={() => setModal("invite")} onCreate={() => setModal("schedule")} onSave={saveGroup} onNotice={showNotice} canEdit={isOwner} onAdmin={administerGroup} />}
         </div>
       </main>
@@ -571,6 +595,7 @@ export default function App() {
         </div>}
       </Modal>}
       {notice && <div className="toast" role="status">{notice}</div>}
+      {wordResource && <WordPreview {...wordResource} onClose={() => setWordResource(null)} />}
     </div>
   );
 }
@@ -582,7 +607,7 @@ function modalTitle(name) {
 function AuthScreen({ mode, setMode, onSubmit, busy, error }) {
   const isSignup = mode === "signup";
   return <main className="auth-page">
-    <div className="auth-top"><a className="brand" href="#" onClick={event => event.preventDefault()}><span className="brand-mark">s.</span><span>studgr</span></a><span>Good company. Better focus.</span></div>
+    <div className="auth-top"><a className="brand" href="#" onClick={event => event.preventDefault()}><span className="brand-mark">s.</span><span>studgr</span></a><a className="study-entry" href="#/study">Study and Learn</a></div>
     <div className="auth-body">
       <section className="auth-story"><p className="eyebrow">A QUIETER KIND OF STUDY SPACE</p><h1>Make room<br />for progress.</h1><p>Bring your people, find your rhythm, and make learning a little less lonely.</p><div className="auth-note"><span className="auth-note-mark">✳</span><span>Little by little,<br />a little becomes a lot.</span><small>— Tanzanian proverb</small></div></section>
       <section className="auth-card">
@@ -706,7 +731,7 @@ function Materials({ resources, topics, subjects, selectedSubject, setSelectedSu
   return <div className="page-section">
     <div className="page-title-row"><div><p className="eyebrow">EVERYONE CAN LEARN FROM THESE</p><h1>Study materials</h1><p className="welcome-copy">Notes and resources, kept close to the topics they belong to.</p></div>
       {canManage && <><button className="button button-dark" type="button" disabled={uploading || !selectedSubject} onClick={() => fileInput.current?.click()}><Icon name="upload" size={16} /> {uploading ? "Uploading…" : "Add materials"}</button>
-        <input ref={fileInput} type="file" accept=".pdf,image/jpeg,image/png,image/webp" multiple hidden onChange={async event => {
+        <input ref={fileInput} type="file" accept=".pdf,.docx,image/jpeg,image/png,image/webp" multiple hidden onChange={async event => {
           const input = event.currentTarget;
           const files = Array.from(input.files || []);
           input.value = "";
@@ -723,8 +748,8 @@ function Materials({ resources, topics, subjects, selectedSubject, setSelectedSu
       const items = visibleResources.filter(resource => resource.topic === topic);
       return <section className="material-topic" key={topic}><div className="material-topic-heading"><span className="topic-number">{String(groups.indexOf(topic) + 1).padStart(2, "0")}</span><div><h3>{topic}</h3><span>{items.length} {items.length === 1 ? "resource" : "resources"}</span></div></div>
         {items.length ? <div className="resource-grid">{items.map(resource => {
-          const type = resource.mimeType === "application/pdf" ? "pdf" : "image";
-          const meta = `${type === "pdf" ? "PDF" : "Image"} · ${(resource.size / 1024 / 1024).toFixed(1)} MB`;
+          const type = resource.mimeType === "application/pdf" ? "pdf" : resource.mimeType === DOCX_MIME ? "docx" : "image";
+          const meta = `${type === "pdf" ? "PDF" : type === "docx" ? "Word" : "Image"} · ${(resource.size / 1024 / 1024).toFixed(1)} MB`;
           return <article className="resource-card" key={resource.id}><div className={`resource-icon ${type}`}><Icon name={type === "image" ? "sun" : "file"} size={20} /></div><div className="resource-copy"><strong>{resource.name}</strong><small>{meta}</small></div><button className="icon-button small" aria-label={`Open ${resource.name}`} onClick={() => onOpen(resource)}>↗</button>{canManage && <button className="icon-button small" aria-label={`Remove ${resource.name}`} title="Remove material" onClick={() => onRemove(resource)}>×</button>}</article>;
         })}</div> : <p className="no-resources">No materials for this topic yet.</p>}
       </section>;

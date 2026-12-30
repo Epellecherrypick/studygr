@@ -1,0 +1,61 @@
+@tailwind utilities;
+
+.study-nav-link { text-decoration: none; }
+.study-entry { color: var(--ink); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.study-page { min-height: 100vh; color: #24231f; background: #f8f7f3; }
+.study-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 18px clamp(18px, 5vw, 72px); border-bottom: 1px solid #e4e1d9; background: #fffefa; }
+.study-brand { color: #24231f; text-decoration: none; font: 800 25px "Manrope", sans-serif; letter-spacing: -1.5px; }
+.study-brand span { color: #80719e; }
+.study-header nav { display: flex; flex-wrap: wrap; gap: 16px; }
+.study-header nav a, .study-back { color: #625876; font-size: 13px; font-weight: 700; text-decoration: none; }
+.study-header nav a:hover, .study-back:hover, .study-card:hover .study-card-link { text-decoration: underline; }
+.study-content { max-width: 1120px; margin: auto; padding: 40px clamp(18px, 5vw, 48px) 72px; }
+.study-hero { padding: 32px 0 20px; }
+.study-eyebrow { margin: 18px 0 6px; color: #756687; font-size: 11px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; }
+.study-content h1 { margin: 0; font: 800 clamp(34px, 6vw, 62px)/1.1 "Manrope", sans-serif; letter-spacing: -.055em; }
+.study-intro { max-width: 650px; color: #666259; font-size: 17px; line-height: 1.6; }
+.study-section { margin-top: 32px; }
+.study-content h2 { font: 800 24px "Manrope", sans-serif; letter-spacing: -.04em; }
+.study-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 16px; }
+.study-card { display: flex; flex-direction: column; align-items: flex-start; min-height: 195px; padding: 22px; border: 1px solid #e3dfd6; border-radius: 16px; background: #fffefa; color: inherit; text-decoration: none; transition: border-color .15s, transform .15s; }
+.study-card:hover { transform: translateY(-2px); border-color: #a69ab9; }
+.study-card h3, .study-lab-banner h3 { margin: 12px 0 4px; font: 800 19px "Manrope", sans-serif; letter-spacing: -.035em; }
+.study-card p, .study-lab-banner p, .study-empty { margin: 5px 0 16px; color: #666259; font-size: 14px; line-height: 1.5; }
+.study-symbol { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; font-size: 26px; background: var(--study-color); color: var(--study-ink); }
+.math { --study-color: #e9e4f6; --study-ink: #675584; }
+.chemistry { --study-color: #dcebf5; --study-ink: #395d78; }
+.biology { --study-color: #e1eedf; --study-ink: #486d49; }
+.physics { --study-color: #f6e5d8; --study-ink: #87583c; }
+.study-card-link { margin-top: auto; color: var(--study-ink); font-size: 13px; font-weight: 700; }
+.study-tag { padding: 4px 9px; border-radius: 20px; color: var(--study-ink); background: var(--study-color); font-size: 11px; font-weight: 700; }
+.study-lab-banner { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding: 18px 24px; border: 1px solid #dcd4e8; border-radius: 16px; background: #ece7f5; color: #45365e; text-decoration: none; font-weight: 700; }
+.study-lab-banner h3, .study-lab-banner p { margin: 3px 0; }
+.lab-stage { overflow: hidden; margin-top: 24px; border: 1px solid #404040; border-radius: 18px; background: #1e1e1e; color: #f5f5f5; }
+.lab-stage > p { padding: 20px; }
+.lab-controls { display: flex; justify-content: space-between; align-items: center; padding: 12px 18px; background: #2c2c2c; color: #d4d4d4; font-size: 13px; }
+.lab-controls button { border: 1px solid #666; border-radius: 8px; padding: 6px 10px; background: #404040; color: white; }
+.lab-stage.is-paused * { animation-play-state: paused !important; }
+.water-particle { animation: water-flow 2s ease-in-out infinite; }
+@keyframes water-flow { 0% { transform: translate(0, 0); opacity: 0; } 20% { opacity: 1; } 80% { opacity: 1; } 100% { transform: translate(var(--water-x), var(--water-y)); opacity: 0; } }
+.lab-stage canvas, .lab-stage svg { max-width: 100%; }
+.lab-stage input[type="range"] { min-width: 0; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.word-dialog { width: min(900px, calc(100vw - 24px)); max-height: 90vh; overflow: auto; padding: clamp(16px, 4vw, 32px); border: 1px solid var(--line); border-radius: 16px; background: var(--surface); color: var(--ink); }
+.word-dialog::backdrop { background: rgb(0 0 0 / 45%); }
+.word-dialog header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.word-dialog h2 { overflow-wrap: anywhere; }
+.word-content { margin: 20px 0; padding: clamp(12px, 3vw, 32px); border: 1px solid var(--line); border-radius: 8px; line-height: 1.65; overflow-wrap: anywhere; }
+.word-content img, .word-content table { max-width: 100%; }
+.word-content table { border-collapse: collapse; }
+.word-content td, .word-content th { padding: 6px; border: 1px solid var(--line); }
+.word-dialog footer a, .word-content a { color: #69528c; text-decoration: underline; }
+@media (prefers-reduced-motion: reduce) {
+  .study-card { transition: none; }
+}
+@media (max-width: 700px) {
+  .study-header { align-items: flex-start; flex-direction: column; }
+  .lab-stage .grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 380px) {
+  .main-nav > .nav-item, .mobile-more { width: 46px; }
+}

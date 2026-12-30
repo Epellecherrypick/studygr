@@ -45,6 +45,9 @@ The Render free web service may spin down while idle, so the first request after
 
 ## Current product scope
 
+- Study and Learn is available without signing in or joining a group at `#/study`. Science Lab includes the supplied atom, cell transport, pendulum, and wave models.
+- Group materials support PDF, JPEG, PNG, WebP, and modern Word `.docx` files. Word previews use Mammoth and sanitized HTML. Complex page layouts may differ from the original, which remains available to download. Legacy `.doc` files are unsupported.
+
 - Group creation is free. Group details, memberships, invitations, subjects, curricula, and timetables are stored in MongoDB.
 - Uploads use Cloudinary in production and local disk only in development.
 - Study reminders currently request browser notification permission only; push notifications while the app is closed are not configured.
