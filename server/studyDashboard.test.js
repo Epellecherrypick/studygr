@@ -26,6 +26,13 @@ test("public study routes list the supplied subjects and labs", async () => {
     const bonding = renderToStaticMarkup(createElement(BondingLab));
     assert.match(bonding, /Bonding Lab/);
     assert.match(bonding, /Timeline/);
+    const { default: PeriodicTable, ELEMENTS } = await vite.ssrLoadModule("/src/Science-lab/PeriodicTable.jsx");
+    assert.equal(ELEMENTS.length, 118);
+    assert.deepEqual(ELEMENTS.map(element => element.z).sort((a, b) => a - b), Array.from({ length: 118 }, (_, i) => i + 1));
+    assert.equal(new Set(ELEMENTS.map(element => `${element.group}:${element.period}`)).size, 118);
+    const table = renderToStaticMarkup(createElement(PeriodicTable));
+    assert.equal((table.match(/grid-column-start:/g) || []).length, 120);
+    assert.match(table, /Oganesson/);
   } finally {
     await vite.close();
   }
